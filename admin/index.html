@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Hoja de Cálculo - RUDECOLOMBIA UDENAR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --excel-green: #107c41;
+      --excel-dark: #0b582e;
+      --excel-header-bg: #f3f2f1;
+      --excel-border: #d2d0ce;
+      --excel-grid: #e1dfdd;
+      --excel-selected: #107c41;
+      --bg-canvas: #faf9f8;
+      --text-main: #323130;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* PANTALLA DE ACCESO */
+    #authOverlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #ffffff 0%, #e1dfdd 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10000;
+    }
+
+    .auth-box {
+      background: white;
+      padding: 36px 44px;
+      border-radius: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
+      border-top: 6px solid var(--excel-green);
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .auth-box i {
+      font-size: 2.8rem;
+      color: var(--excel-green);
+      margin-bottom: 12px;
+    }
+
+    .auth-box h2 {
+      margin: 0 0 6px 0;
+      color: #201f1e;
+      font-size: 1.3rem;
+    }
+
+    .auth-box p {
+      margin: 0 0 20px 0;
+      color: #605e5c;
+      font-size: 0.88rem;
+    }
+
+    .auth-box input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--excel-border);
+      border-radius: 4px;
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .auth-box input:focus {
+      border-color: var(--excel-green);
+    }
+
+    .auth-box button {
+      width: 100%;
+      background: var(--excel-green);
+      color: white;
+      border: none;
+      padding: 11px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .auth-box button:hover {
+      background: var(--excel-dark);
+    }
+
+    .auth-error {
+      color: #a80000;
+      font-size: 0.85rem;
+      margin-top: 10px;
+      display: none;
+    }
+
+    /* BARRA SUPERIOR */
+    header {
+      background-color: var(--excel-green);
+      color: white;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-area h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toolbar-input {
+      background: white;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      outline: none;
+      width: 250px;
+    }
+
+    .btn-tool {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: white;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    .btn-tool:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    /* BARRA DE ESTADO / FORMULAS */
+    .status-ribbon {
+      background: var(--excel-header-bg);
+      border-bottom: 1px solid var(--excel-border);
+      padding: 6px 18px;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #605e5c;
+      flex-shrink: 0;
+    }
+
+    /* CONTENEDOR EXCEL */
+    .sheet-wrapper {
+      flex: 1;
+      overflow: auto;
+      background: white;
+      position: relative;
+    }
+
+    table.excel-table {
+      border-collapse: collapse;
+      table-layout: fixed;
+      width: max-content;
+      font-size: 0.82rem;
+    }
+
+    /* CABECERAS */
+    thead th {
+      background-color: var(--excel-header-bg);
+      color: #323130;
+      font-weight: 600;
+      text-align: left;
+      padding: 7px 10px;
+      border-right: 1px solid var(--excel-border);
+      border-bottom: 1.5px solid #a19f9d;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      user-select: none;
+    }
+
+    thead th.col-index {
+      width: 46px;
+      text-align: center;
+      background: #e1dfdd;
+      position: sticky;
+      left: 0;
+      z-index: 30;
+      border-right: 2px solid #a19f9d;
+    }
+
+    thead th.col-actions {
+      width: 60px;
+      text-align: center;
+      position: sticky;
+      left: 46px;
+      z-index: 30;
+      border-right: 2px solid #a19f9d;
+      background: #edebe9;
+    }
+
+    /* FILAS Y CELDAS */
+    tbody tr:hover {
+      background-color: #f3f9f4;
+    }
+
+    tbody td {
+      border-right: 1px solid var(--excel-grid);
+      border-bottom: 1px solid var(--excel-grid);
+      padding: 0;
+      vertical-align: top;
+      background: white;
+      position: relative;
+    }
+
+    tbody tr:hover td {
+      background-color: inherit;
+    }
+
+    tbody td.row-index {
+      background-color: var(--excel-header-bg);
+      color: #605e5c;
+      text-align: center;
+      font-weight: 600;
+      padding: 6px 4px;
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      border-right: 2px solid #a19f9d;
+      user-select: none;
+    }
+
+    tbody td.row-actions {
+      position: sticky;
+      left: 46px;
+      z-index: 10;
+      background-color: #f8f8f8;
+      border-right: 2px solid #a19f9d;
+      text-align: center;
+      vertical-align: middle;
+      padding: 4px;
+    }
+
+    /* INPUTS DENTRO DE CELDAS */
+    .cell-input {
+      width: 100%;
+      height: 100%;
+      min-height: 38px;
+      border: 1px solid transparent;
+      padding: 8px 10px;
+      font-size: 0.83rem;
+      color: var(--text-main);
+      background: transparent;
+      outline: none;
+      resize: none;
+      line-height: 1.35;
+      font-family: inherit;
+      display: block;
+      overflow-y: auto;
+    }
+
+    .cell-input:focus {
+      border: 2px solid var(--excel-selected) !important;
+      background-color: #ffffff !important;
+      box-shadow: 0 0 6px rgba(16, 124, 65, 0.25);
+      z-index: 5;
+    }
+
+    .cell-input.saving {
+      background-color: #fff4ce !important;
+    }
+
+    .cell-input.saved {
+      background-color: #dff6dd !important;
+      transition: background-color 0.8s ease;
+    }
+
+    .cell-input.error {
+      background-color: #fde7e9 !important;
+    }
+
+    /* ANCHOS DE COLUMNAS RECOMENDADOS */
+    .w-id { width: 150px; }
+    .w-nombre { width: 260px; font-weight: 600; }
+    .w-lugar { width: 230px; }
+    .w-cargo { width: 230px; }
+    .w-cvlac { width: 240px; }
+    .w-orcid { width: 240px; }
+    .w-scholar { width: 240px; }
+    .w-reconocimientos { width: 340px; }
+    .w-produccion { width: 440px; }
+    .w-eventos { width: 440px; }
+    .w-obs { width: 250px; }
+
+    /* BOTÓN ELIMINAR */
+    .btn-delete-row {
+      background: none;
+      border: none;
+      color: #a80000;
+      cursor: pointer;
+      font-size: 0.9rem;
+      opacity: 0.6;
+      transition: opacity 0.2s, color 0.2s;
+    }
+
+    .btn-delete-row:hover {
+      opacity: 1;
+      color: #d13438;
+    }
+
+    /* TOAST FLOATING NOTIFICATION */
+    #toastContainer {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast-msg {
+      background-color: #323130;
+      color: white;
+      padding: 9px 16px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast-msg.success { background-color: var(--excel-green); }
+    .toast-msg.error { background-color: #a80000; }
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MODAL DE ACCESO / AUTENTICACIÓN -->
+  <div id="authOverlay">
+    <div class="auth-box">
+      <i class="fa-solid fa-file-excel"></i>
+      <h2>Hoja de Cálculo RTDB</h2>
+      <p>Acceso administrativo a registros de investigadores</p>
+      <input type="password" id="inputPass" placeholder="Ingresa la contraseña..." autofocus>
+      <button onclick="intentarLogin()"><i class="fa-solid fa-unlock-keyhole"></i> Abrir Hoja de Cálculo</button>
+      <div id="authError" class="auth-error">Contraseña incorrecta. Intente nuevamente.</div>
+    </div>
+  </div>
+
+  <!-- ENCABEZADO DE HERRAMIENTAS -->
+  <header>
+    <div class="title-area">
+      <i class="fa-solid fa-table-cells fa-lg"></i>
+      <h1>RUDECOLOMBIA UDENAR — Editor Maestro Realtime</h1>
+    </div>
+    <div class="toolbar-actions">
+      <input type="text" id="searchInput" class="toolbar-input" placeholder="🔍 Filtrar por nombre, universidad..." onkeyup="filtrarRegistros()">
+      <button class="btn-tool" onclick="agregarNuevoRegistro()"><i class="fa-solid fa-plus"></i> Nueva Fila</button>
+      <button class="btn-tool" onclick="exportarCSV()"><i class="fa-solid fa-file-csv"></i> Exportar CSV</button>
+      <button class="btn-tool" onclick="recargarDesdeFirebase()"><i class="fa-solid fa-rotate"></i> Recargar</button>
+      <button class="btn-tool" onclick="cerrarSesion()" title="Cerrar sesión de 24 horas"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
+    </div>
+  </header>
+
+  <!-- LISTÓN INFORMATIVO -->
+  <div class="status-ribbon">
+    <div>
+      <span id="txtTotal">Cargando base de datos...</span> | 
+      <span style="color: var(--excel-green);"><i class="fa-solid fa-circle-check"></i> Conectado a Firebase RTDB</span>
+    </div>
+    <div>
+      <span>Edición directa activa: Al salir de cualquier celda (<b>Tab</b> o clic afuera), el cambio se guarda automáticamente.</span>
+    </div>
+  </div>
+
+  <!-- CUADRÍCULA ESTILO EXCEL -->
+  <div class="sheet-wrapper" id="sheetContainer">
+    <table class="excel-table" id="dataTable">
+      <thead>
+        <tr>
+          <th class="col-index">#</th>
+          <th class="col-actions"><i class="fa-solid fa-trash-can"></i></th>
+          <th class="w-id">Clave ID (Firebase)</th>
+          <th class="w-nombre">Nombre Completo</th>
+          <th class="w-lugar">Lugar de Trabajo</th>
+          <th class="w-cargo">Cargo Actual</th>
+          <th class="w-reconocimientos">Reconocimientos (Multilínea)</th>
+          <th class="w-produccion">Producción Académica (Multilínea)</th>
+          <th class="w-eventos">Eventos Académicos (Multilínea)</th>
+          <th class="w-cvlac">CvLAC (URL)</th>
+          <th class="w-orcid">ORCID (URL)</th>
+          <th class="w-scholar">Google Scholar (URL)</th>
+          <th class="w-obs">Observaciones</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <!-- Generación dinámica de filas -->
+      </tbody>
+    </table>
+  </div>
+
+  <div id="toastContainer"></div>
+
+  <script>
+    // CONFIGURACIÓN CENTRAL
+    const FIREBASE_BASE_URL = "https://encuestadoctorado-ef5c8-default-rtdb.firebaseio.com";
+    const CLAVE_CORRECTA = "RUDECOLOMBIA2026";
+    const COOKIE_NAME = "rude_excel_auth";
+
+    let DB_LOCAL = {}; // Almacena los registros cargados de Firebase
+
+    // --- MANEJO DE COOKIES (24 HORAS) ---
+    function setCookie(nombre, valor, horas) {
+      const fecha = new Date();
+      fecha.setTime(fecha.getTime() + (horas * 60 * 60 * 1000));
+      document.cookie = `${nombre}=${encodeURIComponent(valor)};expires=${fecha.toUTCString()};path=/;SameSite=Strict`;
+    }
+
+    function getCookie(nombre) {
+      const match = document.cookie.match(new RegExp('(^| )' + nombre + '=([^;]+)'));
+      return match ? decodeURIComponent(match[2]) : null;
+    }
+
+    function borrarCookie(nombre) {
+      document.cookie = `${nombre}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;SameSite=Strict`;
+    }
+
+    // --- AUTENTICACIÓN ---
+    function verificarSesion() {
+      const token = getCookie(COOKIE_NAME);
+      if (token === CLAVE_CORRECTA) {
+        document.getElementById('authOverlay').style.display = 'none';
+        iniciarCargaFirebase();
+      } else {
+        document.getElementById('authOverlay').style.display = 'flex';
+        document.getElementById('inputPass').focus();
+      }
+    }
+
+    function intentarLogin() {
+      const pass = document.getElementById('inputPass').value.trim();
+      const err = document.getElementById('authError');
+      if (pass === CLAVE_CORRECTA) {
+        setCookie(COOKIE_NAME, pass, 24);
+        err.style.display = 'none';
+        document.getElementById('authOverlay').style.display = 'none';
+        iniciarCargaFirebase();
+      } else {
+        err.style.display = 'block';
+        document.getElementById('inputPass').select();
+      }
+    }
+
+    document.getElementById('inputPass').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') intentarLogin();
+    });
+
+    function cerrarSesion() {
+      if (confirm("¿Deseas cerrar la sesión de edición?")) {
+        borrarCookie(COOKIE_NAME);
+        location.reload();
+      }
+    }
+
+    // --- CARGA DE DATOS DESDE FIREBASE ---
+    async function iniciarCargaFirebase() {
+      mostrarToast("Sincronizando con Firebase...", "info");
+      try {
+        const resp = await fetch(`${FIREBASE_BASE_URL}/respuestas.json`);
+        if (!resp.ok) throw new Error("Error HTTP: " + resp.status);
+        const data = await resp.json() || {};
+        DB_LOCAL = data;
+        renderizarTabla(DB_LOCAL);
+        mostrarToast("Datos actualizados correctamente", "success");
+      } catch (err) {
+        console.error("Error al cargar:", err);
+        mostrarToast("No se pudo cargar la base de datos: " + err.message, "error");
+      }
+    }
+
+    function recargarDesdeFirebase() {
+      iniciarCargaFirebase();
+    }
+
+    // --- RENDERIZADO ESTILO EXCEL ---
+    function renderizarTabla(registros) {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      const keys = Object.keys(registros);
+      document.getElementById('txtTotal').innerText = `Total: ${keys.length} investigadores`;
+
+      let index = 1;
+      keys.forEach(key => {
+        const item = registros[key] || {};
+        if (item.deleted === true) return; // Omitir eliminados
+
+        const tr = document.createElement('tr');
+        tr.id = `row-${key}`;
+
+        tr.innerHTML = `
+          <td class="row-index">${index}</td>
+          <td class="row-actions">
+            <button class="btn-delete-row" title="Eliminar este registro" onclick="eliminarFila('${key}')">
+              <i class="fa-regular fa-trash-can"></i>
+            </button>
+          </td>
+          <td><textarea class="cell-input" readonly style="color:#605e5c; font-size:0.75rem;">${key}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="nombreCompleto" onblur="guardarCelda(this)">${item.nombreCompleto || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="lugarTrabajo" onblur="guardarCelda(this)">${item.lugarTrabajo || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="cargoActual" onblur="guardarCelda(this)">${item.cargoActual || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="reconocimientos" onblur="guardarCelda(this)" placeholder="Separar con salto de línea">${item.reconocimientos || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="produccionAcademica" onblur="guardarCelda(this)" placeholder="Separar con salto de línea">${item.produccionAcademica || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="eventosAcademicos" onblur="guardarCelda(this)" placeholder="Separar con salto de línea">${item.eventosAcademicos || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="cvlac" onblur="guardarCelda(this)">${item.cvlac || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="orcid" onblur="guardarCelda(this)">${item.orcid || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="scholar" onblur="guardarCelda(this)">${item.scholar || ''}</textarea></td>
+          <td><textarea class="cell-input" data-key="${key}" data-campo="observaciones" onblur="guardarCelda(this)">${item.observaciones || ''}</textarea></td>
+        `;
+
+        tbody.appendChild(tr);
+        index++;
+      });
+    }
+
+    // --- AUTO-GUARDADO ONBLUR REALTIME MEDIANTE PATCH ---
+    async function guardarCelda(textarea) {
+      const key = textarea.getAttribute('data-key');
+      const campo = textarea.getAttribute('data-campo');
+      const nuevoValor = textarea.value;
+
+      // Verificar si hubo un cambio real contra el valor en memoria
+      const valorPrevio = DB_LOCAL[key] ? (DB_LOCAL[key][campo] || '') : '';
+      if (nuevoValor === valorPrevio) return; // Sin cambios, no hacer petición
+
+      textarea.classList.remove('saved', 'error');
+      textarea.classList.add('saving');
+
+      try {
+        const payload = {};
+        payload[campo] = nuevoValor;
+
+        const url = `${FIREBASE_BASE_URL}/respuestas/${key}.json`;
+        const resp = await fetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+
+        // Actualizar en memoria local
+        if (!DB_LOCAL[key]) DB_LOCAL[key] = {};
+        DB_LOCAL[key][campo] = nuevoValor;
+
+        textarea.classList.remove('saving');
+        textarea.classList.add('saved');
+        mostrarToast(`Guardado: ${campo}`, 'success');
+
+        setTimeout(() => textarea.classList.remove('saved'), 1500);
+      } catch (err) {
+        console.error("Error guardando celda:", err);
+        textarea.classList.remove('saving');
+        textarea.classList.add('error');
+        mostrarToast(`Error al guardar ${campo}: ` + err.message, 'error');
+      }
+    }
+
+    // --- AGREGAR NUEVO REGISTRO ---
+    async function agregarNuevoRegistro() {
+      const nombre = prompt("Ingresa el Nombre Completo del nuevo investigador:");
+      if (!nombre || !nombre.trim()) return;
+
+      const nombreLimpio = nombre.trim();
+      // Generar key con la convención -Oe[NombreSinEspaciosNiTildes]
+      const sinTildes = nombreLimpio.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, "");
+      const newKey = `-Oe${sinTildes}`;
+
+      const nuevoObj = {
+        cargoActual: "",
+        correoElectronico: "",
+        cvlac: "",
+        deleted: false,
+        departamento: "",
+        eventosAcademicos: "",
+        fechaEnvio: new Date().toISOString(),
+        lugarTrabajo: "",
+        nombreCompleto: nombreLimpio,
+        observaciones: "",
+        orcid: "",
+        produccionAcademica: "",
+        reconocimientos: "",
+        scholar: "",
+        telefonoContacto: ""
+      };
+
+      mostrarToast("Creando nuevo registro...", "info");
+
+      try {
+        const url = `${FIREBASE_BASE_URL}/respuestas/${newKey}.json`;
+        const resp = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nuevoObj)
+        });
+
+        if (!resp.ok) throw new Error("Error al crear en Firebase");
+
+        DB_LOCAL[newKey] = nuevoObj;
+        renderizarTabla(DB_LOCAL);
+        mostrarToast("Investigador agregado con éxito", "success");
+
+        // Hacer scroll hasta el final
+        const container = document.getElementById('sheetContainer');
+        container.scrollTop = container.scrollHeight;
+      } catch (err) {
+        alert("Error al agregar: " + err.message);
+      }
+    }
+
+    // --- ELIMINAR FILA (MARCADO O BORRADO) ---
+    async function eliminarFila(key) {
+      const nombre = DB_LOCAL[key] ? DB_LOCAL[key].nombreCompleto : key;
+      if (!confirm(`¿Estás seguro de eliminar el registro de:\n"${nombre}" (${key})?`)) return;
+
+      try {
+        // Opción segura: DELETE directo del nodo
+        const url = `${FIREBASE_BASE_URL}/respuestas/${key}.json`;
+        const resp = await fetch(url, { method: 'DELETE' });
+
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+
+        delete DB_LOCAL[key];
+        renderizarTabla(DB_LOCAL);
+        mostrarToast("Registro eliminado de Firebase", "success");
+      } catch (err) {
+        alert("Error al eliminar: " + err.message);
+      }
+    }
+
+    // --- FILTRADO DE LA TABLA ---
+    function filtrarRegistros() {
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+      const rows = document.querySelectorAll('#tableBody tr');
+
+      let contador = 0;
+      rows.forEach(r => {
+        const text = r.innerText.toLowerCase();
+        const inputs = Array.from(r.querySelectorAll('textarea')).map(i => i.value.toLowerCase()).join(' ');
+        if (text.includes(query) || inputs.includes(query)) {
+          r.style.display = '';
+          contador++;
+        } else {
+          r.style.display = 'none';
+        }
+      });
+
+      document.getElementById('txtTotal').innerText = `Mostrando: ${contador} de ${Object.keys(DB_LOCAL).length} investigadores`;
+    }
+
+    // --- EXPORTAR A CSV (COMPATIBLE CON EXCEL) ---
+    function exportarCSV() {
+      const keys = Object.keys(DB_LOCAL);
+      if (!keys.length) return alert("No hay datos para exportar");
+
+      const columnas = [
+        "idFirebase", "nombreCompleto", "lugarTrabajo", "cargoActual",
+        "reconocimientos", "produccionAcademica", "eventosAcademicos",
+        "cvlac", "orcid", "scholar", "observaciones"
+      ];
+
+      let csv = "\uFEFF"; // BOM UTF-8 para que Excel reconozca tildes y caracteres especiales
+      csv += columnas.map(c => `"${c}"`).join(";") + "\r\n";
+
+      keys.forEach(k => {
+        const r = DB_LOCAL[k];
+        if (r.deleted) return;
+        const fila = [
+          k,
+          r.nombreCompleto || "",
+          r.lugarTrabajo || "",
+          r.cargoActual || "",
+          (r.reconocimientos || "").replace(/\n/g, " | "),
+          (r.produccionAcademica || "").replace(/\n/g, " | "),
+          (r.eventosAcademicos || "").replace(/\n/g, " | "),
+          r.cvlac || "",
+          r.orcid || "",
+          r.scholar || "",
+          r.observaciones || ""
+        ];
+        csv += fila.map(val => `"${String(val).replace(/"/g, '""')}"`).join(";") + "\r\n";
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Investigadores_RUDECOLOMBIA_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    // --- TOAST NOTIFICATIONS ---
+    function mostrarToast(mensaje, tipo = 'info') {
+      const cont = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = `toast-msg ${tipo}`;
+      t.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${mensaje}`;
+      cont.appendChild(t);
+
+      requestAnimationFrame(() => t.classList.add('show'));
+
+      setTimeout(() => {
+        t.classList.remove('show');
+        setTimeout(() => t.remove(), 300);
+      }, 2500);
+    }
+
+    // INICIAR AL CARGAR
+    window.addEventListener('DOMContentLoaded', verificarSesion);
+  </script>
+</body>
+</html>
